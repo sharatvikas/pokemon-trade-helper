@@ -88,6 +88,22 @@ Prices are pulled from **pokemontcg.io** (TCGPlayer market data) with a **Scryde
 
 ---
 
+## Architecture
+
+```mermaid
+flowchart LR
+    U["You (browser)"] --> APP["Next.js app<br/>pages + API routes"]
+    CW["cron-worker.mjs<br/>every 6 h"] -- "POST /api/poll" --> APP
+    APP --> DB[("SQLite<br/>Prisma 7 + better-sqlite3")]
+    APP -- "/api/search, /api/poll" --> PT["pokemontcg.io<br/>TCGPlayer prices"]
+    APP -- fallback --> SX["Scrydex"]
+    APP -. "retired API (see Limitations)" .-> EB["eBay"]
+    APP -- "/api/identify-url (Haiku)<br/>/api/identify (Opus, images)" --> CL["Claude"]
+    APP -- "alert rules hit" --> GM["Gmail SMTP<br/>(Nodemailer)"]
+```
+
+---
+
 ## Prerequisites
 
 - **Node.js** 18+ (tested on v20+)
@@ -145,7 +161,7 @@ The setup wizard (`npm run setup`) configures these values:
 After running `npm run setup`, initialise the database:
 
 ```bash
-npx prisma migrate dev --name init
+npx prisma migrate dev
 ```
 
 This creates the SQLite database file at `prisma/dev.db` with all required tables.
@@ -281,7 +297,7 @@ AlertHistory    — log of triggered alerts with price value and message
 
 ## Limitations
 
-- **eBay prices** require an approved eBay Developer account (typically 1 business day). TCGPlayer prices work immediately without it.
+- **eBay prices are currently unavailable.** `src/lib/ebay.ts` uses the eBay Finding API (`findCompletedItems`), which eBay decommissioned in February 2025. Sold-price data now needs the Marketplace Insights API (restricted access), or active listings via the Browse API. TCGPlayer and Scrydex prices are unaffected.
 - **Price history charts** need at least 2 poll cycles to render a line. Run the cron worker and use "Refresh Prices" a couple of times to populate.
 - **Scrydex fallback** covers most new and Japanese sets, but very freshly released cards may not be indexed yet on any source.
 - Designed for **local, single-user use** — no authentication or multi-user support.
