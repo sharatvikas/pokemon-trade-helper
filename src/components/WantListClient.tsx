@@ -183,6 +183,60 @@ function SetCombobox({
   );
 }
 
+// Card search results list. Declared at module level so React keeps its state across renders.
+function CardPicker({
+  results,
+  applySetFilter = true,
+  filterSetId,
+  selectedId,
+  onSelect,
+}: {
+  results: TcgCard[];
+  applySetFilter?: boolean;
+  filterSetId: string;
+  selectedId: string | undefined;
+  onSelect: (card: TcgCard) => void;
+}) {
+  const visible = (applySetFilter && filterSetId)
+    ? results.filter((c) => c.set.id === filterSetId)
+    : results;
+  if (!visible.length) return null;
+  return (
+    <div className="mt-2 rounded-xl border border-black/[0.08] divide-y divide-black/[0.05] max-h-52 overflow-y-auto bg-white shadow-sm">
+      {visible.map((r) => {
+        const marketPrice = getCardMarketPrice(r);
+        return (
+          <button
+            key={r.id}
+            onClick={() => onSelect(r)}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-black/[0.02] transition-colors text-sm ${selectedId === r.id ? "bg-amber-50" : ""}`}
+          >
+            <img src={r.images.small} alt={r.name} className="w-8 h-11 object-contain rounded-md shadow-sm" />
+            <div className="flex-1 min-w-0">
+              <div className="font-medium text-[#1d1d1f] truncate">{r.name}</div>
+              <div className="text-[11px] text-[#6e6e73]">{r.set.name} · #{r.number}</div>
+            </div>
+            <div className="flex flex-col items-end gap-1 shrink-0">
+              {marketPrice != null ? (
+                <span className="text-[12px] font-semibold tabular-nums text-[#1d1d1f]">
+                  ${marketPrice.toFixed(2)}
+                </span>
+              ) : (
+                <span title="No TCGPlayer price data" className="flex items-center gap-0.5 text-[9px] font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-full">
+                  <AlertTriangle className="w-2.5 h-2.5" /> No price
+                </span>
+              )}
+              {selectedId === r.id && (
+                <span className="text-[10px] font-semibold text-amber-600">Selected</span>
+              )}
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // ── Main component ────────────────────────────────────────────────────────────
 
 export function WantListClient({
@@ -341,50 +395,6 @@ export function WantListClient({
     if (!confirm("Remove this card from your want list?")) return;
     await fetch(`/api/cards/${id}`, { method: "DELETE" });
     setCards((prev) => prev.filter((c) => c.id !== id));
-  }
-
-  // ── Sub-components ───────────────────────────────────────────────────────────
-
-  function CardPicker({ results, applySetFilter = true }: { results: TcgCard[]; applySetFilter?: boolean }) {
-    const visible = (applySetFilter && filterSetId)
-      ? results.filter((c) => c.set.id === filterSetId)
-      : results;
-    if (!visible.length) return null;
-    return (
-      <div className="mt-2 rounded-xl border border-black/[0.08] divide-y divide-black/[0.05] max-h-52 overflow-y-auto bg-white shadow-sm">
-        {visible.map((r) => {
-          const hasPricing = cardHasPricing(r);
-          const marketPrice = getCardMarketPrice(r);
-          return (
-            <button
-              key={r.id}
-              onClick={() => setSelectedTcg(r)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-black/[0.02] transition-colors text-sm ${selectedTcg?.id === r.id ? "bg-amber-50" : ""}`}
-            >
-              <img src={r.images.small} alt={r.name} className="w-8 h-11 object-contain rounded-md shadow-sm" />
-              <div className="flex-1 min-w-0">
-                <div className="font-medium text-[#1d1d1f] truncate">{r.name}</div>
-                <div className="text-[11px] text-[#6e6e73]">{r.set.name} · #{r.number}</div>
-              </div>
-              <div className="flex flex-col items-end gap-1 shrink-0">
-                {marketPrice != null ? (
-                  <span className="text-[12px] font-semibold tabular-nums text-[#1d1d1f]">
-                    ${marketPrice.toFixed(2)}
-                  </span>
-                ) : (
-                  <span title="No TCGPlayer price data" className="flex items-center gap-0.5 text-[9px] font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-full">
-                    <AlertTriangle className="w-2.5 h-2.5" /> No price
-                  </span>
-                )}
-                {selectedTcg?.id === r.id && (
-                  <span className="text-[10px] font-semibold text-amber-600">Selected</span>
-                )}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-    );
   }
 
   // Pricing warning shown below the selected card preview
@@ -572,7 +582,7 @@ export function WantListClient({
                     {urlResult.source === "tcgplayer-id" && (
                       <p className="text-xs text-emerald-600 font-medium">✓ Matched directly from TCGPlayer</p>
                     )}
-                    <CardPicker results={urlResult.cards ?? []} applySetFilter={false} />
+                    <CardPicker results={urlResult.cards ?? []} applySetFilter={false} filterSetId={filterSetId} selectedId={selectedTcg?.id} onSelect={setSelectedTcg} />
                   </div>
                 )}
               </TabsContent>
@@ -598,7 +608,7 @@ export function WantListClient({
                 {searchResults.length === 0 && !searching && searchQ.trim().length >= 2 && (
                   <p className="text-xs text-[#6e6e73]">No results — try a broader name or check the set spelling.</p>
                 )}
-                <CardPicker results={searchResults} />
+                <CardPicker results={searchResults} filterSetId={filterSetId} selectedId={selectedTcg?.id} onSelect={setSelectedTcg} />
               </TabsContent>
 
               {/* Image Tab */}
@@ -644,7 +654,7 @@ export function WantListClient({
                     )}
                   </div>
                 )}
-                {searchResults.length > 0 && <CardPicker results={searchResults} />}
+                {searchResults.length > 0 && <CardPicker results={searchResults} filterSetId={filterSetId} selectedId={selectedTcg?.id} onSelect={setSelectedTcg} />}
               </TabsContent>
             </Tabs>
 
